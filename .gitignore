@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+.venv/
+.env
+ref_agent/traces/
+ref_agent/stats_cache/
+game/data/kaikki/*.jsonl
+game/data/freq/

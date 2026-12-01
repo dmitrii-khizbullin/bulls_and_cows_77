@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulls &amp; Cows</title>
+<style>
+  :root {
+    --bg: #f4f2ee;
+    --panel: #ffffff;
+    --ink: #1f2328;
+    --muted: #6b7280;
+    --accent: #2f6f4f;
+    --accent-ink: #ffffff;
+    --user-bubble: #2f6f4f;
+    --game-bubble: #ffffff;
+    --error-bubble: #fdf0ef;
+    --error-ink: #9c3328;
+    --line: #e3e0da;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+  }
+  #app {
+    width: 100%;
+    max-width: 720px;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  header .field { display: flex; flex-direction: column; gap: 3px; }
+  header label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  option.dim { font-style: italic; }
+  select.dim { font-style: italic; }
+  select, input[type="number"] {
+    font: inherit;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  #language { min-width: 180px; }
+  #length { min-width: 130px; }
+  #seed { width: 110px; }
+  button {
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bubble {
+    max-width: 82%;
+    padding: 9px 13px;
+    border-radius: 16px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bubble .meta {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .game {
+    align-self: flex-start;
+    background: var(--game-bubble);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+  }
+  .user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    color: var(--accent-ink);
+    border-bottom-right-radius: 4px;
+  }
+  .error {
+    align-self: flex-start;
+    background: var(--error-bubble);
+    border: 1px solid #eccfcb;
+    color: var(--error-ink);
+    border-bottom-left-radius: 4px;
+  }
+  .system {
+    align-self: center;
+    max-width: 92%;
+    font-size: 13px;
+    color: var(--muted);
+    background: transparent;
+    text-align: center;
+  }
+  .win {
+    align-self: flex-start;
+    background: #eef7f0;
+    border: 1px solid #cfe6d6;
+    border-bottom-left-radius: 4px;
+    font-weight: 600;
+  }
+  form#composer {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  #guess {
+    flex: 1;
+    font: inherit;
+    padding: 10px 13px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  #guess:disabled, button:disabled { opacity: .5; cursor: default; }
+  #send { border-radius: 999px; padding: 10px 18px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="field">
+      <label for="language">Language</label>
+      <select id="language"></select>
+    </div>
+    <div class="field">
+      <label for="length">Letters</label>
+      <select id="length"></select>
+    </div>
+    <div class="field">
+      <label for="seed">Seed</label>
+      <input id="seed" type="number" value="1" step="1">
+    </div>
+    <button id="randomSeed" type="button" title="Pick a random seed">🎲 Random</button>
+    <button id="newGame" type="button" class="primary">New game</button>
+    <button id="reveal" type="button" title="Give up and show the secret" disabled>Reveal</button>
+    <button id="export" type="button" title="Download the chat as Markdown">Export .md</button>
+  </header>
+
+  <div id="chat" aria-live="polite"></div>
+
+  <form id="composer">
+    <input id="guess" autocomplete="off" placeholder="Start a game first…" disabled>
+    <button id="send" type="submit" class="primary" disabled>Guess</button>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const chat = $("chat");
+let session = null;
+let languages = [];
+let threshold = 0;   // main-set minimum bucket size (SANE_MIN, from the server)
+let gameInfo = null;
+const transcript = [];
+
+function bubble(cls, text, meta) {
+  transcript.push({ cls, text, meta });
+  const div = document.createElement("div");
+  div.className = "bubble " + cls;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement("span");
+    m.className = "meta";
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function paintSelect(sel) {
+  const opt = sel.selectedOptions[0];
+  sel.classList.toggle("dim", !!opt && opt.classList.contains("dim"));
+}
+
+function fillLengths() {
+  const lang = languages.find(l => l.code === $("language").value);
+  const sel = $("length");
+  const prev = sel.value;
+  sel.innerHTML = "";
+  for (const n of lang.lengths) {
+    const opt = document.createElement("option");
+    opt.value = n;
+    opt.textContent = `${n} (${lang.counts[n]} words)`;
+    if (lang.counts[n] < threshold) {
+      // macOS native pickers ignore option CSS, so mark in text too
+      opt.textContent += " 🤏";
+      opt.classList.add("dim");
+      opt.title = `below the main game set threshold of ${threshold} words`;
+    }
+    sel.appendChild(opt);
+  }
+  // prefer the previous choice, then 5, then the largest bucket -- but only
+  // among main-set lengths when the language has any
+  const main = lang.lengths.filter(n => lang.counts[n] >= threshold);
+  const pool = main.length ? main : lang.lengths;
+  const pick = pool.includes(+prev) ? +prev
+             : pool.includes(5) ? 5
+             : pool.reduce((a, b) => lang.counts[b] > lang.counts[a] ? b : a);
+  sel.value = String(pick);
+  paintSelect(sel);
+}
+
+function randomSeed() {
+  $("seed").value = Math.floor(Math.random() * 1_000_000);
+}
+
+async function newGame() {
+  const lang = $("language").value;
+  const n = +$("length").value;
+  const seed = Math.trunc(+$("seed").value || 0);
+  try {
+    const game = await api("/api/new", { lang, n, seed });
+    session = game.session;
+    gameInfo = game;
+    bubble("system", `New game — ${game.language}, ${game.n} letters, seed ${game.seed}. ` +
+                     `${game.words} words in play, up to ${game.max_actions} guesses.`);
+    bubble("game", game.rule);
+    $("guess").disabled = false;
+    $("send").disabled = false;
+    $("reveal").disabled = false;
+    $("guess").placeholder = `Type a ${game.n}-letter ${game.language} word…`;
+    $("guess").focus();
+  } catch (err) {
+    bubble("error", "Could not start game: " + err.message);
+  }
+}
+
+async function sendGuess(event) {
+  event.preventDefault();
+  const text = $("guess").value.trim();
+  if (!text || !session) return;
+  $("guess").value = "";
+  bubble("user", text);
+  try {
+    const asked = session;
+    const o = await api("/api/guess", { session: asked, text });
+    if (session !== asked) return; // game was revealed or restarted meanwhile
+    if (o.solved) {
+      bubble("win", `🎉 ${o.bulls} bulls — solved in ${o.actions} guesses!`,
+             `total ${o.total_bits.toFixed(2)} bits, regret ${o.total_regret.toFixed(2)} bits`);
+      endGame();
+    } else if (o.status === "scored") {
+      bubble("game", `🐂 ${o.bulls} bulls, 🐄 ${o.cows} cows`,
+             `${o.candidates_after} candidate${o.candidates_after === 1 ? "" : "s"} left · ` +
+             `${o.bits.toFixed(2)} bits (optimal ${o.optimal_bits.toFixed(2)})`);
+    } else {
+      bubble("error", o.message);
+    }
+    if (o.done && !o.solved) {
+      bubble("system", `Out of guesses after ${o.actions} actions. The word was “${o.secret}”.`);
+      endGame();
+    }
+  } catch (err) {
+    bubble("error", err.message);
+  }
+}
+
+function endGame() {
+  session = null;
+  $("guess").disabled = true;
+  $("send").disabled = true;
+  $("reveal").disabled = true;
+  $("guess").placeholder = "Start a new game…";
+}
+
+async function revealSecret() {
+  if (!session) return;
+  try {
+    const o = await api("/api/reveal", { session });
+    bubble("system", `You gave up after ${o.actions} guesses. The word was “${o.secret}” ` +
+                     `(${o.candidates_remaining} candidates were still possible).`);
+    endGame();
+  } catch (err) {
+    bubble("error", err.message);
+  }
+}
+
+function exportMarkdown() {
+  const lines = ["# Bulls & Cows chat transcript", ""];
+  if (gameInfo) {
+    lines.push(`Last game: ${gameInfo.language} (${$("language").value}), ` +
+               `${gameInfo.n} letters, seed ${gameInfo.seed}.`, "");
+  }
+  for (const entry of transcript) {
+    const who = entry.cls === "user" ? "**You:**"
+              : entry.cls === "system" ? ">"
+              : "**Game:**";
+    lines.push(`${who} ${entry.text}`);
+    if (entry.meta) lines.push(`  _${entry.meta}_`);
+    lines.push("");
+  }
+  const name = gameInfo
+    ? `bulls-and-cows-${$("language").value}-n${gameInfo.n}-seed${gameInfo.seed}.md`
+    : "bulls-and-cows-transcript.md";
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function init() {
+  const data = await api("/api/languages");
+  languages = data.languages;
+  threshold = data.threshold;
+  const sel = $("language");
+  for (const lang of languages) {
+    const opt = document.createElement("option");
+    opt.value = lang.code;
+    opt.textContent = `${lang.name} (${lang.code})`;
+    if (!lang.lengths.some(n => lang.counts[n] >= threshold)) {
+      // macOS native pickers ignore option CSS, so mark in text too
+      opt.textContent += " 🤏";
+      opt.classList.add("dim");
+      opt.title = `no length reaches the main game set threshold of ${threshold} words`;
+    }
+    sel.appendChild(opt);
+  }
+  sel.value = languages.some(l => l.code === "en") ? "en" : languages[0].code;
+  paintSelect(sel);
+  fillLengths();
+  bubble("system", `${languages.length} languages loaded. Entries marked “🤏” fall ` +
+                   `below the ${threshold}-word main game set threshold. Pick one, set a ` +
+                   `seed, and start a game.`);
+  sel.addEventListener("change", () => { paintSelect(sel); fillLengths(); });
+  $("length").addEventListener("change", () => paintSelect($("length")));
+  $("randomSeed").addEventListener("click", randomSeed);
+  $("newGame").addEventListener("click", newGame);
+  $("reveal").addEventListener("click", revealSecret);
+  $("export").addEventListener("click", exportMarkdown);
+  $("composer").addEventListener("submit", sendGuess);
+}
+
+init();
+</script>
+</body>
+</html>

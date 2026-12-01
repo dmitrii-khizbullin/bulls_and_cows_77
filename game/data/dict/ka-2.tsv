@@ -1,0 +1,15 @@
+rank	zipf	surface	letters	pos
+1	5.97	და	დ ა	noun
+2	5.69	მა	მ ა	noun
+3	5.42	აქ	ა ქ	adv
+4	4.69	კმ	კ მ	noun
+5	4.35	იქ	ი ქ	adv
+6	4.31	სმ	ს მ	noun
+7	4.25	ფა	ფ ა	noun
+8	3.73	ია	ი ა	noun
+9	3.55	ზე	ზ ე	adv
+10	3.42	ხე	ხ ე	noun
+11	3.42	დე	დ ე	noun
+12	3.25	სა	ს ა	adv
+13	2.95	ჭა	ჭ ა	noun
+14	2.95	დო	დ ო	noun

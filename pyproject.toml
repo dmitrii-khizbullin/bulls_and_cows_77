@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bulls-and-cows"
+version = "0.1.0"
+description = "Multilingual Bulls & Cows environment for LLM evaluation"
+requires-python = ">=3.12"
+# regex is capped at 2025.11.3, the newest release the test suite passes on.
+# Later releases change how \X splits grapheme clusters in Indic scripts, so
+# words in the Bengali, Assamese, Gujarati, Hindi, Malayalam and Telugu answer
+# sets no longer segment into the units the committed .tsv files record.
+dependencies = ["numpy>=2.0", "regex>=2024.11.6,<=2025.11.3"]
+
+[project.optional-dependencies]
+# wordfreq backs the independent cross-check path only (game/report.py,
+# game/build.py); the main pipeline must never import it.
+crosscheck = ["wordfreq>=3.1"]
+# The reference agent calls models through LiteLLM; the environment, the scorer
+# and the reference policies do not need it.
+agent = ["litellm", "python-dotenv"]
+dev = ["pytest>=8", "ruff", "mypy", "pyright"]
+
+# Named explicitly: with several top-level directories setuptools refuses to
+# guess, and `pip install -e .` fails.
+[tool.setuptools]
+packages = ["game", "ref_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]          # so `import game` resolves when running from root
+addopts = "-q --strict-markers"
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+
+[tool.pyright]
+pythonVersion = "3.12"   # else typeshed hides 3.11+ symbols like StrEnum
+venvPath = "."
+venv = ".venv"
+include = ["game", "tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 90
+
+[tool.ruff.lint]
+# pinned so `ruff check` gives the same answer everywhere, rather than
+# depending on whatever defaults the local cache happened to hold
+select = ["E", "F", "I", "UP", "B", "SIM", "ISC", "PL", "FURB", "RUF"]
+ignore = [
+    "PLR0913",
+    "PLR2004",
+    # RUF001-003 flag "ambiguous" non-Latin characters and suggest replacing
+    # Arabic alef with Latin l, Greek sigma with o, and so on. This project is
+    # a registry of non-Latin alphabets; the rule is inapplicable by design.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR2004", "S101"]
