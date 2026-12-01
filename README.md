@@ -93,6 +93,20 @@ validation half. Every language, word length and difficulty appears in both
 halves, so the validation half has the same distribution as the full mix. The
 paper's numbers are on the full mix, seeds 0, 1 and 2 of every cell.
 
+```python
+from game.env import Episode
+from game.splits import episodes
+
+for lang, n, seed in episodes("train", seeds_per_cell=2, shuffle=True):
+    ep = Episode(lang, n, seed=seed)     # 305 cells per seed, even seeds only
+    ...
+
+validation = episodes("validation", seeds_per_cell=1)   # odd seeds
+```
+
+`python -m game.splits train --seeds 2` prints the same list, one episode per
+line, for use outside Python.
+
 ## Layout
 
 ```

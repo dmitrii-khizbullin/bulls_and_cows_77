@@ -21,36 +21,12 @@ from pathlib import Path
 
 from game.compose import SANE_MIN
 from game.dictionary import secret_dictionary
-from game.paths import DICT
-from game.wordlists import ABLATIONS
+from game.splits import playable_cells
 
 from .agent import AgentConfig, LLMAgent
 from .runner import EpisodeResult, action_budget, play_episode, run_dir, write_trace
 
 PRINT_LOCK = threading.Lock()
-
-
-def playable_cells(
-    langs: list[str] | None = None, *, min_size: int = SANE_MIN
-) -> list[tuple[str, int]]:
-    """Every (lang, n) whose noun dictionary is big enough to be a real game.
-
-    Default is the specification's playable threshold. Below it the dictionary
-    is exotic residue instead of vocabulary: Vietnamese n=7 has five words,
-    one of which is `vietsub`; Arabic n=8 has ten, including `بروفانسي`
-    (Provençal). Sweeping those measures the tail of the corpus, not the model.
-    """
-    available = sorted({p.stem.rsplit("-", 1)[0] for p in DICT.glob("*.tsv")})
-    chosen = langs or [lang for lang in available if lang not in ABLATIONS]
-    cells = []
-    for lang in chosen:
-        for n in range(2, 9):
-            try:
-                if len(secret_dictionary(lang, n)) >= min_size:
-                    cells.append((lang, n))
-            except FileNotFoundError:
-                continue
-    return cells
 
 
 def build_jobs(
