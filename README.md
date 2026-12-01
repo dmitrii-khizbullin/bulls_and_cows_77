@@ -74,13 +74,24 @@ python -m ref_agent.anchors --policy entropy_optimal   --seeds 3
 ```
 
 The episode traces behind the paper (13 arms, 9,454 episodes, one JSON file per
-episode) are too large for git. They are published as `bac77-traces.zip` on this
-repository's Releases page; unpack it at the repository root and the runs appear
-under `ref_agent/traces/`.
+episode) are in `bac77-traces.zip` at the repository root. Unpack them before
+running the commands above:
+
+```bash
+unzip -q bac77-traces.zip      # creates ref_agent/traces/<stamp>/
+```
 
 `anchors/random_consistent.json` and `anchors/entropy_optimal.json` hold the
 scored output of the two reference-policy commands. `entropy_optimal` returns
 eta of exactly 1.000 by construction and doubles as a self-test of the scorer.
+
+## Training and validation split
+
+For reinforcement-learning use the benchmark has an official split on the
+episode seed: even seeds are the training half and odd seeds the held-out
+validation half. Every language, word length and difficulty appears in both
+halves, so the validation half has the same distribution as the full mix. The
+paper's numbers are on the full mix, seeds 0, 1 and 2 of every cell.
 
 ## Layout
 
@@ -94,6 +105,7 @@ anchors/             the two reference policies, scored on the paper's mix
 corpora/             fetch script and hashes for the third-party sources
 webui/               play by hand in a browser
 tests/               the test suite
+bac77-traces.zip     the paper's episode traces
 ```
 
 Answer sets are one file per language and word length, `<lang>-<n>.tsv`:
