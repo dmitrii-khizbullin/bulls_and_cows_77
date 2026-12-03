@@ -1,9 +1,24 @@
 # BaC-77: Multilingual Bulls & Cows
 
 A word-guessing environment in 77 languages for measuring how well a language
-model chooses its moves, not only whether it finishes. Code and data for the
-paper *Multilingual Bulls & Cows: Large Language Models Play Worse Than a Simple
-Algorithmic Policy* (Dmitrii Khizbullin and David R. Pugh, 2026).
+model chooses its moves, not only whether it finishes.
+
+**Paper:** [Multilingual Bulls & Cows: Large Language Models Play Worse Than a
+Simple Algorithmic Policy](https://arxiv.org/abs/2612.01210), Dmitrii Khizbullin
+and David R. Pugh, arXiv:2612.01210, 2026. If you use this benchmark, please
+cite it:
+
+```bibtex
+@misc{khizbullin2026bac77,
+  title         = {Multilingual Bulls \& Cows: Large Language Models Play Worse Than a Simple Algorithmic Policy},
+  author        = {Khizbullin, Dmitrii and Pugh, David R.},
+  year          = {2026},
+  eprint        = {2612.01210},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.01210}
+}
+```
 
 The environment draws a secret word. The player guesses a word of the same
 length and is told two numbers: how many letters are correct and in place
@@ -142,13 +157,3 @@ the exact versions, the same ones recorded in `game/CORPUS.lock`.
 
 Code: MIT (`LICENSE`). Data: see `DATA_LICENSE.md`; the answer sets derive from
 Wiktionary and are CC BY-SA 4.0.
-
-## Citation
-
-```bibtex
-@article{khizbullin2026bac77,
-  title  = {Multilingual Bulls \& Cows: Large Language Models Play Worse Than a Simple Algorithmic Policy},
-  author = {Khizbullin, Dmitrii and Pugh, David R.},
-  year   = {2026}
-}
-```
